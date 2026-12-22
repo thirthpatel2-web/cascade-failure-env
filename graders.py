@@ -1,114 +1,63 @@
 """
-All three task graders in one root-level file.
-The validator can import these directly without any package structure.
+Graders for the three levels.
+
+Each grader plays the same fixed set of failures every time, so a score can be
+repeated. Pass your own policy to grade your agent:
+
+    def my_agent(obs):
+        return "restart_service", "db_primary"
+
+    run_hard(my_agent)
 """
 
-import sys
 import os
+import sys
+from typing import Callable, Dict, Tuple
 
-# Ensure the project root is importable
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+from environment.env import CascadeEnv, Observation  # noqa: E402
 
-def _get_float(reward):
-    """Safely extract float from either a float or a Pydantic Reward object."""
-    if isinstance(reward, (float, int)):
-        return float(reward)
-    for attr in ("score", "value", "reward", "amount"):
-        if hasattr(reward, attr):
-            return float(getattr(reward, attr))
-    try:
-        return float(reward)
-    except Exception:
-        return 0.0
+Policy = Callable[[Observation], Tuple[str, str]]
+SEEDS = range(20)
 
 
-def _best_action(nodes):
-    """Pick the best action/target given current node states."""
-    for node, status in nodes.items():
-        if status == "failed":
-            return "restart_service", node
-    for node, status in nodes.items():
-        if status == "critical":
-            return "scale_up", node
-    for node, status in nodes.items():
-        if status == "warning":
-            return "scale_up", node
-    return "do_nothing", list(nodes.keys())[0]
+def rule_based(obs: Observation) -> Tuple[str, str]:
+    """Fix failed services first, then critical, then warning."""
+    for state, action in (("failed", "restart_service"), ("critical", "scale_up"), ("warning", "scale_up")):
+        for node, status in obs.nodes.items():
+            if status == state:
+                return action, node
+    return "do_nothing", next(iter(obs.nodes))
 
 
-def run_easy() -> float:
-    """Easy task: recover a single random failed node within 10 steps."""
-    from environment.env import CascadeEnv
-    env = CascadeEnv(seed=None)
-    obs = env.reset()
-    total, steps = 0.0, 0
-    for _ in range(10):
-        action, target = _best_action(obs.nodes)
-        obs, reward, done, _ = env.step(action, target)
-        total += _get_float(reward)
-        steps += 1
-        if done:
-            break
-    return round(min(max(total / max(steps, 1), 0.0), 1.0), 4)
+def play(policy: Policy, level: str, seed: int) -> Dict:
+    """Play one episode. The score is the average reward per step."""
+    env = CascadeEnv(task_level=level, seed=seed)
+    obs, done, rewards, info = env.reset(), False, [], {}
+    while not done:
+        obs, reward, done, info = env.step(*policy(obs))
+        rewards.append(reward.value)
+    return {"score": sum(rewards) / len(rewards), "recovered": info["success"], "steps": len(rewards)}
 
 
-def run_medium() -> float:
-    """Medium task: handle multi-node degraded state."""
-    from environment.env import CascadeEnv
-    env = CascadeEnv(seed=None)
-    obs = env.reset()
-    # Let cascade spread slightly
-    for _ in range(3):
-        target = list(obs.nodes.keys())[0]
-        obs, _, done, _ = env.step("do_nothing", target)
-        if done:
-            obs = env.reset()
-    total, steps = 0.0, 0
-    for _ in range(15):
-        action, target = _best_action(obs.nodes)
-        obs, reward, done, _ = env.step(action, target)
-        total += _get_float(reward)
-        steps += 1
-        if done:
-            break
-    return round(min(max(total / max(steps, 1), 0.0), 1.0), 4)
+def grade(policy: Policy, level: str, seeds=SEEDS) -> float:
+    runs = [play(policy, level, s) for s in seeds]
+    return round(sum(r["score"] for r in runs) / len(runs), 4)
 
 
-def run_hard() -> float:
-    """Hard task: full cascade recovery with limited steps."""
-    from environment.env import CascadeEnv
-    env = CascadeEnv(seed=None)
-    obs = env.reset()
-    # Let cascade spread more
-    for _ in range(6):
-        target = list(obs.nodes.keys())[0]
-        obs, _, done, _ = env.step("do_nothing", target)
-        if done:
-            obs = env.reset()
-    total, steps = 0.0, 0
-    restarted = set()
-    for _ in range(20):
-        nodes = obs.nodes
-        action, target = "do_nothing", list(nodes.keys())[0]
-        found = False
-        for node, status in nodes.items():
-            if status == "failed" and node not in restarted:
-                action, target = "restart_service", node
-                restarted.add(node)
-                found = True
-                break
-        if not found:
-            action, target = _best_action(nodes)
-        obs, reward, done, _ = env.step(action, target)
-        total += _get_float(reward)
-        steps += 1
-        if done:
-            break
-    return round(min(max(total / max(steps, 1), 0.0), 1.0), 4)
+def run_easy(policy: Policy = rule_based) -> float:
+    return grade(policy, "easy")
 
 
-# Aliases so the yaml can point to either name style
+def run_medium(policy: Policy = rule_based) -> float:
+    return grade(policy, "medium")
+
+
+def run_hard(policy: Policy = rule_based) -> float:
+    return grade(policy, "hard")
+
+
 run_task = run_easy  # default alias
 
 

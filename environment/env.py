@@ -32,21 +32,23 @@ class Reward(BaseModel):
 
 ALL_NODES = list(NODES.keys())
 
+# max_steps leaves room to spare over the worst possible start: 16, 22 and 25 steps.
+# tests/test_env.py checks every start at every level.
 TASK_CONFIGS = {
     "easy": {
         "description": "Single node failure — simple recovery",
         "num_failures": 1,
-        "max_steps": 15,
+        "max_steps": 20,
     },
     "medium": {
         "description": "Two simultaneous failures — requires prioritisation",
         "num_failures": 2,
-        "max_steps": 20,
+        "max_steps": 28,
     },
     "hard": {
         "description": "Three failures including critical nodes — full cascade",
         "num_failures": 3,
-        "max_steps": 25,
+        "max_steps": 32,
     },
 }
 
@@ -92,13 +94,13 @@ class CascadeEnv:
         if self._done:
             return self._build_obs(), Reward(value=0.0, explanation="episode ended"), True, {}
 
-        self.sim.apply_action(action, target)
+        improved = self.sim.apply_action(action, target)
         self.sim.propagate()
         self.sim.reset_metrics_if_healthy()
 
         self._step_count += 1
 
-        reward  = self._compute_reward(action)
+        reward  = self._compute_reward(improved)
         obs     = self._build_obs()
 
         all_healthy = all(s == "healthy" for s in self.sim.nodes.values())
@@ -137,7 +139,7 @@ class CascadeEnv:
             time_remaining = self.config["max_steps"] - self._step_count,
         )
 
-    def _compute_reward(self, action: str) -> Reward:
+    def _compute_reward(self, improved: bool) -> Reward:
         score_map = {"healthy": 1.0, "warning": 0.6, "critical": 0.3, "failed": 0.0}
 
         total_w     = sum(NODES[n]["criticality"] for n in NODES)
@@ -147,7 +149,9 @@ class CascadeEnv:
         ) / total_w
 
         penalty = 0.0
-        if action == "do_nothing" and len(self.sim.get_degraded_nodes()) > 0:
+        # A step that improves nothing is wasted: waiting, an unknown action or target,
+        # restarting a healthy service, or scaling up a failed one.
+        if not improved:
             penalty = 0.15
 
         reward = max(0.0, min(1.0, state_score - penalty))
