@@ -64,14 +64,24 @@ Average of 20 fixed games per level. "Recovered" means all 12 services were heal
 
 Look at recoveries as well as the score. On easy, doing nothing still scores 0.631, because most services never broke.
 
-<!-- models -->
-
 Run it yourself:
 
 ```bash
 python baselines.py                        # the table above
 python baselines.py --model qwen2.5:3b     # add a local model through Ollama
 ```
+
+### Two local language models
+
+Five fixed games per level, run through Ollama on a laptop. The simple rule's scores are for the same five games, so they differ from the table above.
+
+| Agent | Easy | Medium | Hard | Recovered |
+|---|---|---|---|---|
+| `qwen2.5:3b` | 0.726 | 0.701 | 0.526 | 1 of 15 |
+| `qwen2.5:7b` | 0.856 | 0.825 | 0.736 | 14 of 15 |
+| Simple rule | 0.855 | 0.823 | 0.726 | 15 of 15 |
+
+Every reply from both models was a valid move. [The prompt](prompts.py) already tells them the winning order, so this shows whether a model can follow a plan for a whole game, not whether it can work one out. Fifteen games is also a small sample.
 
 ## What I got wrong
 
