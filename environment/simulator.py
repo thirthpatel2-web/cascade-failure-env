@@ -35,6 +35,10 @@ EDGES = [
 ]
 
 
+# The only actions an agent may use. Anything else is refused and penalised.
+ACTIONS = ("restart_service", "scale_up", "do_nothing")
+
+
 class SystemSimulator:
     def __init__(self, seed: int = None):
         self._seed = seed
@@ -79,10 +83,15 @@ class SystemSimulator:
             if not changed:
                 break
 
-    def apply_action(self, action: str, target: str):
+    def apply_action(self, action: str, target: str) -> bool:
+        """Apply one action. Returns True if it improved the target service."""
+        if action not in ACTIONS:
+            self.logs.append(f"[WARN] Unknown action: {action}")
+            return False
         if target not in self.nodes:
             self.logs.append(f"[WARN] Unknown target: {target}")
-            return
+            return False
+        before = self.nodes[target]
         if action == "restart_service":
             cur = self.nodes[target]
             if cur == "failed":
@@ -99,11 +108,9 @@ class SystemSimulator:
             elif cur == "warning":
                 self.nodes[target] = "healthy"
             self.logs.append(f"[INFO] scale_up applied to {target} → {self.nodes[target]}")
-        elif action == "isolate":
-            self.nodes[target] = "healthy"
-            self.logs.append(f"[INFO] isolate applied to {target}")
         elif action == "do_nothing":
             self.logs.append("[INFO] do_nothing — no action taken")
+        return self.nodes[target] != before
 
     def reset_metrics_if_healthy(self):
         if all(s == "healthy" for s in self.nodes.values()):

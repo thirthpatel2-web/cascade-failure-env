@@ -9,12 +9,12 @@ from fastapi.responses import JSONResponse
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from environment.env import CascadeEnv
+from environment.env import TASK_CONFIGS, CascadeEnv
 
 app = FastAPI(
     title="Cascade Failure Prevention Environment",
     description="OpenEnv environment for DevOps cascade failure prevention",
-    version="1.0.0",
+    version="1.1.0",
 )
 
 app.add_middleware(
@@ -42,7 +42,7 @@ def metadata():
             "A real-world DevOps environment where an AI agent monitors 12 "
             "interconnected microservices and must prevent cascade failures."
         ),
-        "version": "1.0.0",
+        "version": "1.1.0",
         "tasks": ["easy", "medium", "hard"],
     }
 
@@ -106,7 +106,7 @@ def tasks():
             {
                 "id": "easy",
                 "difficulty": "easy",
-                "max_steps": 15,
+                "max_steps": TASK_CONFIGS["easy"]["max_steps"],
                 "description": "Single node failure recovery",
                 "grader": "deterministic",
                 "grader_function": "graders.run_easy",
@@ -115,7 +115,7 @@ def tasks():
             {
                 "id": "medium",
                 "difficulty": "medium",
-                "max_steps": 20,
+                "max_steps": TASK_CONFIGS["medium"]["max_steps"],
                 "description": "Multi-node degraded state recovery",
                 "grader": "deterministic",
                 "grader_function": "graders.run_medium",
@@ -124,7 +124,7 @@ def tasks():
             {
                 "id": "hard",
                 "difficulty": "hard",
-                "max_steps": 25,
+                "max_steps": TASK_CONFIGS["hard"]["max_steps"],
                 "description": "Full cascade failure recovery",
                 "grader": "deterministic",
                 "grader_function": "graders.run_hard",
@@ -138,7 +138,7 @@ def tasks():
 
 @app.get("/")
 def root():
-    return {"status": "running", "env": "cascade-failure-env", "version": "1.0.0"}
+    return {"status": "running", "env": "cascade-failure-env", "version": "1.1.0"}
 
 
 @app.get("/reset")

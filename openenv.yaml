@@ -1,5 +1,5 @@
 env_id: cascade-failure-env
-version: "1.0.0"
+version: "1.1.0"
 description: >
   A real-world DevOps environment where an AI agent monitors 12 interconnected
   microservices and must prevent cascade failures through intelligent intervention.
@@ -7,7 +7,7 @@ description: >
 tasks:
   - id: easy
     difficulty: easy
-    max_steps: 15
+    max_steps: 20
     description: "Single node failure recovery — agent must stabilize the system"
     grader:
       type: llm
@@ -30,7 +30,7 @@ tasks:
 
   - id: medium
     difficulty: medium
-    max_steps: 20
+    max_steps: 28
     description: "Multi-node degraded state — agent must prioritise and recover multiple failures"
     grader:
       type: llm
@@ -53,7 +53,7 @@ tasks:
 
   - id: hard
     difficulty: hard
-    max_steps: 25
+    max_steps: 32
     description: "Full cascade failure — agent must recover 3 simultaneous failures with dependencies"
     grader:
       type: llm
