@@ -18,7 +18,7 @@ tags:
 
 [**Try the live version**](https://huggingface.co/spaces/ThirthPatel/cascade-failure-env) · [**API docs**](https://thirthpatel-cascade-failure-env.hf.space/docs) · [**See the failures spread in 3D**](https://thirthpatel2-web.github.io)
 
-Built for the Meta x Hugging Face OpenEnv Hackathon. The live version is still the hackathon build (v1.0). This repo is v1.1, with the fixes below.
+Built for the Meta x Hugging Face OpenEnv Hackathon. The live version runs this code (v1.1), with the fixes below.
 
 ## How it works
 
